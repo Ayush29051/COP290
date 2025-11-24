@@ -1,0 +1,82 @@
+README — Perspective Correction (SUBTASK 1)
+Overview:
+This program performs perspective correction on road images using OpenCV. It allows the user to interactively select four corner points on the road, and then generates two results:
+A warped (pre-cropped) perspective-corrected image.
+A final cropped perspective-corrected image.
+
+The program works on two input images: empty.jpg and traffic.jpg.
+Build Instructions
+To compile the code:
+Run the command: make
+This will produce an executable named: subtask1
+
+To clean all build files and generated output images:
+Run the command: make clean
+This will remove:
+subtask1
+empty_corrected.jpg
+empty_corrected_precrop.jpg
+traffic_corrected.jpg
+traffic_corrected_precrop.jpg
+
+Running the Program
+Run the executable using:
+./subtask1
+The program does not take any command-line arguments. Supplying arguments will not change anything.
+
+Execution Flow
+Selecting Points on empty.jpg
+The program first loads empty.jpg and opens it on the screen. It asks you to click four points in this exact order:
+Top-left
+Top-right
+Bottom-right
+Bottom-left
+
+These four points should outline the straight part of the road in the image.
+As you click, each point is marked and numbered on the image, and lines are drawn between consecutive points. After selecting all four points, press Enter to continue.
+
+Viewing the Perspective-Correction Stages
+After selecting the four points, the program will display three images one after another. Each stage appears in a separate window, and you must press Enter to move to the next stage.
+
+Stage 1: The original image with the selected quadrilateral drawn on it.
+Press Enter to continue.
+Stage 2: The warped (pre-cropped) perspective-corrected image.
+Press Enter to continue.
+Stage 3: The final cropped perspective-corrected image.
+Press Enter to finish the empty.jpg processing.
+
+These two corrected images are saved as:
+empty_corrected_precrop.jpg
+empty_corrected.jpg
+
+Processing traffic.jpg
+After finishing empty.jpg, the program asks the following on the terminal:
+Use same points for traffic.jpg? (y/n):
+
+If you type y and press Enter:
+The same four points selected from empty.jpg are used again for traffic.jpg.
+
+If you type n and press Enter:
+traffic.jpg is opened on the screen, and you will again select four points in the same order:
+Top-left
+Top-right
+Bottom-right
+Bottom-left
+
+Then the same three visualization steps follow. You keep pressing Enter to move through them.
+The images saved during this second run are:
+traffic_corrected_precrop.jpg
+traffic_corrected.jpg
+
+Output Files Generated:
+empty_corrected.jpg
+empty_corrected_precrop.jpg
+traffic_corrected.jpg
+traffic_corrected_precrop.jpg
+
+Notes
+OpenCV must be installed with pkg-config support for compilation.
+The executable automatically performs image loading, point selection, homography computation, warping, cropping, and display.
+Each stage requires pressing Enter to move forward.
+The order of the four point selections must always be:
+Top-left, Top-right, Bottom-right, Bottom-left.

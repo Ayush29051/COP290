@@ -1,0 +1,498 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{caption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+
+\title{Simulation Design Report: \\Top-Down Maze Navigation with Stone Collection}
+\author{Ayush Singh: 2020CS10331}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This report presents a comprehensive design for simulating a droid navigating a maze to collect infinity stones and reach a target location using top-down visualization. We analyze two scenarios: full visibility (complete map known) and exploration mode (map discovered incrementally). The problem is shown to be NP-hard. We present exact solutions for small instances (6 stones), approximation algorithms for larger cases, and a DFS-based exploration algorithm with correctness proofs and runtime analysis. The simulation uses top-down 2D rendering with directional awareness represented by arrow orientation.
+\end{abstract}
+
+\section{Problem Statement}
+
+\subsection{General Problem Definition}
+Consider a maze represented as a grid-based undirected graph $G = (V, E)$ where:
+\begin{itemize}
+\item The maze is an $M \times N$ grid
+\item $V$ represents valid grid cells (positions) in the maze
+\item $E$ represents traversable passages between adjacent cells (4-connected: North, South, East, West neighbors only)
+\item Each edge has unit weight (distance between adjacent cells is 1)
+\item $S \in V$ is the starting position
+\item $T \in V$ is the target/destination position (flag location)
+\item $\mathcal{I} = \{I_1, I_2, \ldots, I_n\} \subseteq V$ are the locations of $n$ infinity stones (gems)
+\end{itemize}
+
+\textbf{Objective:} Find a walk from $S$ to $T$ that visits all locations in $\mathcal{I}$, minimizing total walk length.
+
+\subsection{Droid Specifications}
+The droid has the following properties:
+\begin{itemize}
+\item Represented as an arrow in top-down view
+\item Arrow direction indicates the droid's viewing/facing direction
+\item Can rotate to face any of the 4 cardinal directions (N, S, E, W)
+\item Can move forward in the direction it is facing
+\item Movement is cell-by-cell on the grid
+\end{itemize}
+
+\subsection{Two Scenarios}
+
+\textbf{Scenario 1: Full Knowledge (Complete Map Known)}
+\begin{itemize}
+\item Droid has complete map of the maze beforehand
+\item Knows locations of all walls, stones, and target $T$
+\item Can compute optimal/approximate path before starting movement
+\item Simulation displays top-down view with complete maze visible
+\item Droid follows computed path with smooth animations
+\end{itemize}
+
+\noindent\textbf{Scenario 2: Exploration Mode (Map Discovered Incrementally)}
+\begin{itemize}
+\item Droid starts with no knowledge of maze structure
+\item At each cell, droid queries the underlying known graph to discover which directions are traversable and whether stones/flag are visible
+\item Builds explored graph incrementally by transferring information from known graph
+\item Uses DFS-inspired strategy with stone-seeking priority
+\item Simulation displays top-down view showing explored portions and discovered stones/target
+\end{itemize}
+
+\section{NP-hardness of the Optimization Problem}
+
+\begin{theorem}
+Computing the minimum-length walk from a given start vertex $s$ to a given end vertex $t$ that visits every vertex in a required set $S$ (edges and vertices may be repeated) is NP-hard.
+\end{theorem}
+
+\begin{proof}
+We give a polynomial-time reduction from the well-known NP-complete $s\!-\!t$ Hamiltonian Path problem.
+
+Let $H=(V_H,E_H)$ and two distinct vertices $s,t\in V_H$ be an instance of $s\!-\!t$ Hamiltonian Path; let $n:=|V_H|$. Construct an instance of the Steiner Traveling Salesman Path optimization problem as follows:
+\begin{itemize}
+  \item Let $G := H$ (same vertex set and edges).
+  \item Let the required terminal set be $S := V_H$ (i.e., every vertex must be visited).
+  \item Use the same specified start and end vertices $s$ and $t$.
+  \item Assign unit weight $1$ to every edge.
+\end{itemize}
+
+Let $c^*$ denote the minimum possible length (total edge-cost) of a walk in $G$ from $s$ to $t$ that visits every vertex of $S$ at least once.
+
+Observe:
+\begin{itemize}
+  \item If $H$ has an $s\!-\!t$ Hamiltonian path, that path is a simple path visiting all $n$ vertices with exactly $n-1$ edges; hence $c^* \le n-1$.
+  \item Conversely, any walk that visits all $n$ distinct vertices must traverse at least $n-1$ edges. Thus $c^*\ge n-1$. Moreover, if $c^* = n-1$ then the corresponding optimal walk uses exactly $n-1$ edges while visiting $n$ distinct vertices, so it cannot repeat any vertex and therefore is a simple $s\!-\!t$ path visiting every vertex — i.e. an $s\!-\!t$ Hamiltonian path in $H$.
+\end{itemize}
+
+Hence $H$ has an $s\!-\!t$ Hamiltonian path if and only if $c^* = n-1$. Therefore, computing $c^*$ (the optimal cost) decides the $s\!-\!t$ Hamiltonian Path instance. Since $s\!-\!t$ Hamiltonian Path is NP-hard, the optimization problem of computing the minimum-length walk visiting all terminals is NP-hard as well.
+\end{proof}
+
+\section{Scenario 1: Complete Map Known}
+
+\subsection{Small Instance ($n = 6$ stones)}
+
+\subsubsection{Algorithm: Exhaustive Enumeration with Optimized Preprocessing}
+
+For $n = 6$ stones, we can solve optimally using exhaustive search over permutations. We optimize the preprocessing phase by computing shortest paths only from the 8 required vertices.
+
+\begin{algorithm}
+\caption{Optimal Path for 6 Stones (Optimized)}
+\begin{algorithmic}[1]
+\State \textbf{Preprocessing:} Run single-source shortest path from each of:
+\State \quad $S, I_1, I_2, I_3, I_4, I_5, I_6, T$ (total 8 sources)
+\State Use BFS from each source (since edge weights are all 1)
+\State Store distances: $d[u][v]$ for $u, v \in \{S, I_1, \ldots, I_6, T\}$
+\State Store actual paths for later animation
+\State
+\State $minDist \gets \infty$
+\State $bestPath \gets$ NULL
+\For{each permutation $\pi$ of $\{I_1, \ldots, I_6\}$}
+    \State $dist \gets d[S][\pi(1)]$
+    \For{$k = 1$ to $5$}
+        \State $dist \gets dist + d[\pi(k)][\pi(k+1)]$
+    \EndFor
+    \State $dist \gets dist + d[\pi(6)][T]$
+    \If{$dist < minDist$}
+        \State $minDist \gets dist$
+        \State $bestPath \gets S \to \pi(1) \to \cdots \to \pi(6) \to T$
+    \EndIf
+\EndFor
+\State \textbf{Reconstruct full path:} Concatenate shortest paths between consecutive vertices in $bestPath$
+\State \Return complete cell-by-cell path for animation
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Complexity Analysis}
+
+\textbf{Optimized Approach (8-Source BFS):}
+\begin{itemize}
+\item \textbf{Preprocessing:} Run BFS from 8 vertices (6 stones + $S$ + $T$)
+\item Each single-source BFS: $O(|V| + |E|)$
+\item Total preprocessing: $8 \times O(|V| + |E|) = O(|V| + |E|)$ (constant factor of 8)
+\item \textbf{Storage after preprocessing:} $O(1)$ (only 64 distance values for $8 \times 8$ pairs)
+\item \textbf{Enumeration:} $6! = 720$ permutations, each taking $O(1)$ time to evaluate
+\item \textbf{Path reconstruction:} $O(L)$ where $L$ is the total path length
+\item \textbf{Total Time Complexity:} $O(|V| + |E|)$
+\item \textbf{Total Space Complexity:} $O(|V|)$
+\end{itemize}
+
+\textbf{Correctness:} The algorithm examines all possible orderings of visiting the stones and selects the minimum, guaranteeing optimality.
+
+\subsection{Large Instance (arbitrary $n$)}
+
+When $n$ is large, we cannot enumerate all $n!$ permutations. We use approximation algorithms.
+
+\subsubsection{2-Approximation via MST}
+
+\begin{algorithm}
+\caption{MST-based 2-Approximation}
+\begin{algorithmic}[1]
+\State Let $V' = \{S, T\} \cup \mathcal{I}$ be the set of required vertices
+\State Compute metric completion: $d'[u][v]$ = shortest path distance between all $u,v \in V'$
+\State \quad (Use BFS from each vertex in $V'$, storing actual paths)
+\State Construct complete graph $G' = (V', E')$ with edge weights $d'[u][v]$
+\State Compute Minimum Spanning Tree $M$ of $G'$ using Prim's or Kruskal's algorithm
+\State Perform DFS traversal of $M$ starting from $S$
+\State Create Eulerian tour by traversing each edge twice
+\State Convert to Hamiltonian path by shortcutting repeated vertices
+\State Adjust path to ensure it ends at $T$
+\State Expand shortcut path to actual cell-by-cell path using stored shortest paths
+\State \Return complete path for animation
+\end{algorithmic}
+\end{algorithm}
+
+\begin{theorem}
+The MST-based algorithm produces a solution at most twice the optimal cost.
+\end{theorem}
+
+\begin{proof}
+Let $OPT$ be the optimal tour cost visiting all vertices in $V'$ starting from $S$ and ending at $T$.
+
+\textbf{Step 1:} For the path version (not requiring return to $S$), we have:
+$$w(MST) \leq OPT$$
+
+\textbf{Step 2:} The Eulerian tour (traversing each MST edge twice) has cost:
+$$w(Euler) = 2 \cdot w(MST) \leq 2 \cdot OPT$$
+
+\textbf{Step 3:} By the triangle inequality (since we use shortest paths in the metric completion), shortcutting cannot increase the path length:
+$$w(Shortcut) \leq w(Euler) \leq 2 \cdot OPT$$
+
+Therefore, the algorithm is a 2-approximation.
+\end{proof}
+
+\subsubsection{Complexity Analysis}
+\begin{itemize}
+\item Computing metric: $O(|V'| \cdot (|V| + |E|))$ using BFS from each vertex in $V'$
+\item MST computation: $O(|V'|^2 \log |V'|)$
+\item DFS and shortcutting: $O(|V'|)$
+\item Path expansion: $O(L)$ where $L$ is total path length
+\item \textbf{Total time:} $O(n \cdot |V| + n^2 \log n)$ where $n = |V'| = |\mathcal{I}| + 2$
+\item \textbf{Space:} $O(|V'||V|)$ for storing shortest paths
+\end{itemize}
+
+\section{Scenario 2: Exploration Mode (Map Unknown)}
+
+\subsection{Problem Formulation}
+
+The droid explores the maze with the following mechanism:
+\begin{itemize}
+\item \textbf{Known Graph:} A complete graph $G_{known} = (V, E)$ exists in the simulation representing the actual maze structure with all stone and target locations
+\item \textbf{Explored Graph:} The droid maintains $G_{explored}$ which starts empty and is built incrementally
+\item \textbf{Information Transfer:} When the droid visits a cell in $G_{explored}$, it queries $G_{known}$ to discover:
+  \begin{itemize}
+  \item Which of the 4 directions are traversable (automatic)
+  \item Whether stones or flag are visible in line-of-sight in each direction (on demand)
+  \end{itemize}
+\item This information is then added to $G_{explored}$
+\item The droid makes navigation decisions based solely on $G_{explored}$
+\end{itemize}
+
+\subsection{Exploration Strategy}
+
+The algorithm follows a DFS-inspired approach with stone-seeking priority:
+
+\textbf{Core Principles:}
+\begin{enumerate}
+\item \textbf{Stone Priority:} If a stone is visible in any direction, prioritize that direction
+\item \textbf{Forward Movement:} Keep moving in chosen direction until a decision point (start, dead-end, target, stone, junction)
+\item \textbf{Continuous Learning:} Transfer information from $G_{known}$ to $G_{explored}$ at each cell
+\item \textbf{Direction Marking:} Mark directions as explored to avoid redundant traversal
+\item \textbf{Backtracking:} When stuck, backtrack to most recent cell with unexplored directions
+\item \textbf{Stone Collection:} Remove stones from maze when collected and store location in path
+\item \textbf{Path Maintenance:} Properly initialize and update path array during forward movement and backtracking
+\end{enumerate}
+
+\subsection{Detailed Algorithm}
+
+\begin{algorithm}[H]
+\caption{DFS Exploration with Stone Priority (Corrected) - Part 1}
+\begin{algorithmic}[1]
+\State $G_{known}$, $G_{explored}$, $visited[]$, $directionsExplored[][]$
+\State $stonesRemaining \gets$ set of stone locations, $stonesCollected \gets 0$
+\State $targetFound \gets$ False, $targetLocation \gets$ NULL
+\State $currentCell \gets S$, $pathStack \gets [S]$, $path \gets [S]$
+\State Mark $visited[S] \gets$ True
+\Procedure{Query}{$cell$}
+    \State Get traversable directions from $G_{known}$, add edges to $G_{explored}$
+    \For{each direction $d$}
+        \If{stone visible in $d$ AND stone $\in stonesRemaining$}
+            \State Add stone location to $G_{explored}$
+        \EndIf
+        \If{flag visible in $d$} $targetFound \gets$ True, $targetLocation \gets$ flag loc
+        \EndIf
+    \EndFor
+\EndProcedure
+\State \Call{Query}{$S$}
+\While{$stonesCollected < 6$ OR NOT at target}
+    \If{$currentCell \in stonesRemaining$}
+        \State $stonesCollected \gets stonesCollected + 1$
+        \State Remove $currentCell$ from $stonesRemaining$
+    \EndIf
+    \If{$stonesCollected = 6$ AND $targetFound$}
+        \State $finalPath \gets$ BFS on $G_{explored}$ to $targetLocation$
+        \State Append $finalPath$ to $path$, \textbf{break}
+    \EndIf
+    \State $unvisitedDirs \gets \{d : d$ traversable AND NOT $directionsExplored[currentCell][d]\}$
+    \State $chosenDir \gets$ NULL
+    \If{$\exists d \in unvisitedDirs$ with stone visible}
+        \State $chosenDir \gets$ direction to closest stone
+    \ElsIf{$unvisitedDirs \neq \emptyset$}
+        \State $chosenDir \gets$ any from $unvisitedDirs$
+    \Else
+        \State Pop $pathStack$, $currentCell \gets pathStack.top()$
+        \State Append $currentCell$ to $path$, \textbf{continue}
+    \EndIf
+\algstore{myalg}
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{DFS Exploration with Stone Priority (Corrected) - Part 2}
+\begin{algorithmic}[1]
+\algrestore{myalg}
+    \State Mark $directionsExplored[currentCell][chosenDir] \gets$ True
+    \While{True}
+        \State $newCell \gets$ neighbor in direction $chosenDir$
+        \If{$visited[newCell]$}
+            \State Mark $directionsExplored[currentCell][chosenDir] \gets$ True
+            \State \textbf{break} \Comment{Already visited, try other directions}
+        \EndIf
+        \State $currentCell \gets newCell$
+        \State Append $currentCell$ to $path$
+        \State $visited[currentCell] \gets$ True, Push $currentCell$ onto $pathStack$
+        \State Query traversable directions from $G_{known}$
+        \If{$currentCell \in stonesRemaining$ OR $currentCell = targetLocation$}
+            \State \Call{Query}{$currentCell$}, \textbf{break}
+        \EndIf
+        \State $possibleDirs \gets$ traversable directions (excluding back)
+        \If{$|possibleDirs| = 0$ OR $|possibleDirs| > 1$}
+            \State \Call{Query}{$currentCell$}, \textbf{break}
+        \EndIf
+    \EndWhile
+    \If{$stonesCollected = 6$ AND $currentCell = targetLocation$} \textbf{break} \EndIf
+\EndWhile
+\State \Return $path$
+\end{algorithmic}
+\end{algorithm}
+
+
+
+\subsection{Data Structure Clarification}
+
+\textbf{pathStack vs path:}
+\begin{itemize}
+\item \textbf{pathStack:} Used for backtracking logic
+\item \textbf{path:} Complete sequence of cells visited (including forward moves, backtracking, and repeated visits); this is what gets returned for animation
+\item When backtracking: pop from $pathStack$ to find next decision point, but append to $path$ to record the movement
+\end{itemize}
+
+\subsection{Correctness Analysis}
+
+\begin{proposition}
+If all stones and target are reachable from $S$ in $G_{known}$, the algorithm will find all stones and reach $T$ in finite time.
+\end{proposition}
+
+\begin{proof}
+\textbf{Termination:} The maze has finite $|V|$ cells. Each cell-direction pair can be marked explored at most once (at most $4|V|$ pairs). The algorithm marks at least one new pair per iteration or backtracks (bounded by $|V|$). Therefore, termination is guaranteed.
+
+\textbf{Completeness:} By induction on distance $k$ from $S$. Base: $S$ is visited. Inductive step: If all cells at distance $\leq k$ are visited, consider cell $c$ at distance $k+1$. An adjacent cell $c'$ at distance $k$ is visited (by hypothesis). When at $c'$, querying $G_{known}$ reveals direction to $c$. This direction is either explored immediately or remains unvisited and is eventually explored via backtracking.
+
+\textbf{Stone Collection \& Removal:} When droid reaches a cell containing a stone, it is collected and removed from $stonesRemaining$. The stone location is inherently stored in $path$ since the cell is appended to $path$. Subsequent queries will not report this stone as visible.
+
+\textbf{Target:} After collecting all stones, BFS on $G_{explored}$ directly reaches known target location, and this final path segment is appended to $path$ in case target location was found earlier while exploring otherwise exploration continues.
+
+\textbf{Path Correctness:} The returned $path$ array correctly represents the complete traversal since every movement (forward or backtrack) appends to $path$.
+\end{proof}
+
+\subsection{Runtime Analysis}
+
+\begin{theorem}
+The exploration algorithm runs in $O(|V| + |E|)$ time.
+\end{theorem}
+
+\begin{proof}
+Cell visits: $O(|V|)$. Edge traversals (forward + backtrack): $O(|E|)$. Queries to $G_{known}$: $O(|V|)$ total, each $O(1)$. Stack operations: $O(|V|)$. Path array appends: $O(|V| + |E|)$ total. Final BFS: $O(|V| + |E|)$. Total: $O(|V| + |E|)$.
+\end{proof}
+
+\begin{corollary}
+For planar grid graphs where $|E| = O(|V|)$, runtime is $O(|V|)$.
+\end{corollary}
+
+\subsection{Space Complexity}
+
+\begin{theorem}
+The exploration algorithm uses $O(|V| + |E|)$ space.
+\end{theorem}
+
+\begin{proof}
+$G_{explored}$: $O(|V| + |E|)$. Arrays ($visited$, $directionsExplored$): $O(|V|)$. $pathStack$: $O(|V|)$. $path$ array: $O(|V| + |E|)$ in worst case (with backtracking). Total: $O(|V| + |E|)$.
+\end{proof}
+
+\subsection{Optimality Considerations}
+
+The exploration algorithm does not guarantee optimal path length due to greedy local decisions without global knowledge. However, it guarantees completeness, runs in linear time, and provides reasonable practical performance through stone-seeking priority.
+
+\section{Top-Down Simulation Design}
+
+\subsection{Visual Representation}
+
+The simulation uses a 2D top-down view:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{simulation.png}
+    \caption{Top-down view of simulation}
+    \label{fig:top-down-simulation}
+\end{figure}
+
+
+
+\textbf{Maze Elements:} Walls (blue blocks), open paths (white/light gray/black).
+
+\textbf{Droid:} Arrow shape (60-80\% cell size), bright color, orientation shows facing direction, smooth animations.
+
+\textbf{Stones:} Circular/diamond/star shapes (40-50\% cell size), distinct colors, fade-out animation on collection, disappear from maze after collection.
+
+\textbf{Target:} Flag/star icon (60-70\% cell size), gold color.
+
+\textbf{Exploration Mode(optional):} Fog of war (dark overlay for unexplored areas), gradually revealed regions, mini-map showing progress.
+
+\subsection{Animation Parameters}
+
+\textbf{Timing (milliseconds):} Rotation (100-150ms per 90°), Movement (200-300ms per cell), Stone collection (400ms pause with fade-out animation), Backtracking (100-150ms per cell).
+
+\textbf{Techniques:} Smooth easing functions, linear interpolation for positions, rotation interpolation.
+
+\textbf{Visual Feedback:} Current cell highlight, direction indicators, stone pulse effects before collection, stone fade-out on collection, flag glow, optional path trail.
+
+\subsection{Key Data Structures}
+
+\textbf{Grid:} 2D array with cell properties (walls, stones present/collected, target, visited flag, exploration status).
+
+\textbf{Graphs:} $G_{known}$ (complete) and $G_{explored}$ (incremental) as adjacency lists.
+
+\textbf{Droid State:} Position, facing direction, stones collected count.
+
+\textbf{Animation State:} Path sequence (array of cells), current step index, interpolation progress.
+
+\textbf{Stone State:} Set of remaining stone locations (updated as stones are collected).
+
+\section{First-Person View Extension}
+
+The simulation can be extended with a first-person view rendered from the droid's perspective for enhanced immersion. However, this introduces a computer vision problem: given a first-person image, the system must infer which directions are traversable and identify visible objects (stones, flag). This is a non-trivial computer vision problem that could be addressed through classical techniques (edge detection, perspective analysis) or deep learning (CNNs, semantic segmentation), but solving it is outside the scope of this project. For our simulation, we assume the known graph structure provides all information, and the first-person view serves purely as a visualization option while navigation decisions remain based on the graph structure.
+
+\section{Implementation Considerations}
+
+\subsection{Technology Stack}
+
+\textbf{Simulation:} HTML5 Canvas/WebGL, or game engines (Unity, Godot). Languages: JavaScript/TypeScript (web), Python (prototyping), C++ (performance).
+
+\textbf{Rendering:} 2D graphics libraries for top-down view.
+
+\subsection{Performance Optimization}
+
+Path precomputation for Scenario 1, spatial indexing (quadtrees), animation batching, GPU acceleration.
+
+\subsection{User Interface}
+
+\textbf{Controls:} Play/Pause, speed control, step-by-step mode, camera zoom/pan, view switching.
+
+\textbf{Display:} Current statistics (stones collected, distance traveled, time elapsed), algorithm state, path comparison, mini-map, stone collection notifications.
+
+\section{Conclusion}
+
+This report presents a comprehensive design for droid maze navigation with stone collection:
+
+\begin{enumerate}
+\item \textbf{Theoretical Foundation:} NP-hardness proof via Hamiltonian Path reduction.
+
+\item \textbf{Scenario 1:} Optimal solution for 6 stones ($O(|V| + |E|)$), 2-approximation via MST for larger instances.
+
+\item \textbf{Scenario 2:} Corrected DFS exploration with:
+\begin{itemize}
+\item Proper path initialization and maintenance
+\item Stone removal from maze on collection
+\item Array updates during forward movement and backtracking
+\item Information transfer from $G_{known}$ to $G_{explored}$
+\item $O(|V| + |E|)$ runtime with formal correctness proof
+\end{itemize}
+
+\item \textbf{Visualization:} Top-down 2D rendering with arrow-based droid, smooth animations, stone fade-out effects, fog of war.
+
+\item \textbf{Extension:} First-person view noted as visualization option; associated CV problem acknowledged but not addressed.
+\end{enumerate}
+
+The design is mathematically rigorous, algorithmically sound, properly handles stone collection and path maintenance, and is implementation-ready.
+
+\begin{thebibliography}{9}
+
+\bibitem{karp1972}
+Karp, R. M. (1972). 
+Reducibility among combinatorial problems. 
+In \textit{Complexity of Computer Computations} (pp. 85-103). Springer.
+
+\bibitem{garey1979}
+Garey, M. R., \& Johnson, D. S. (1979). 
+\textit{Computers and Intractability: A Guide to the Theory of NP-Completeness}. 
+W. H. Freeman.
+
+\bibitem{christofides1976}
+Christofides, N. (1976). 
+Worst-case analysis of a new heuristic for the travelling salesman problem. 
+\textit{Report 388, Graduate School of Industrial Administration, CMU}.
+
+\bibitem{vazirani2001}
+Vazirani, V. V. (2001). 
+\textit{Approximation Algorithms}. 
+Springer.
+
+\bibitem{cormen2009}
+Cormen, T. H., Leiserson, C. E., Rivest, R. L., \& Stein, C. (2009). 
+\textit{Introduction to Algorithms} (3rd ed.). 
+MIT Press.
+
+\bibitem{tarjan1972}
+Tarjan, R. (1972).
+Depth-first search and linear graph algorithms.
+\textit{SIAM Journal on Computing}, 1(2), 146-160.
+
+\bibitem{russell2010}
+Russell, S., \& Norvig, P. (2010).
+\textit{Artificial Intelligence: A Modern Approach} (3rd ed.).
+Prentice Hall.
+
+\end{thebibliography}
+
+\end{document}

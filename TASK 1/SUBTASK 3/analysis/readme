@@ -1,0 +1,105 @@
+# README — Analysis Directory
+This directory contains all analysis-related files for Assignment 1 Part (3), 
+including raw outputs, metadata files, plotting scripts, and the final report.
+
+---------------------------------------------------------------------------
+Directory Structure
+---------------------------------------------------------------------------
+
+analysis/
+│
+├── baseline/
+│     ├── metadata.txt
+│     └── output.txt
+│
+├── method_1/             (Frame Sub-sampling Method)
+│     ├── metadata.txt
+│     ├── output_param_5.txt
+│     ├── output_param_10.txt
+│     ├── ...
+│     └── output_param_40.txt
+│
+├── method_2/             (Resolution Reduction Method)
+│     ├── metadata.txt
+│     ├── output_param_2.txt
+│     ├── output_param_3.txt
+│     ├── ...
+│     └── output_param_10.txt
+│
+├── method_3/             (Spatial Multi-threading Method)
+│     ├── metadata.txt
+│     ├── output_param_2.txt
+│     ├── output_param_4.txt
+│     ├── output_param_6.txt
+│     └── output_param_8.txt
+│
+├── method_4/             (Temporal Multi-threading Method)
+│     ├── metadata.txt
+│     ├── output_param_2.txt
+│     ├── output_param_4.txt
+│     ├── output_param_6.txt
+│     └── output_param_8.txt
+│
+├── plot_maker.py
+│     - Python script used to generate the utility–runtime tradeoff plots.
+│     - Run using:  python3 plot_maker.py
+│     - It produces two files in the analysis directory:
+│           • utility_vs_runtime_4plots.png
+│           • utility_vs_runtime_4plots.pdf
+│
+├── utility_vs_runtime_4plots.png
+├── utility_vs_runtime_4plots.pdf
+│
+└── report.pdf
+      - Final LaTeX report compiled using Overleaf.
+
+---------------------------------------------------------------------------
+File Descriptions
+---------------------------------------------------------------------------
+
+metadata.txt (for each method):
+    Contains summary information for each parameter:
+        - parameter value (except in baseline)
+        - utility = 1 / (1 + rmsError)
+        - runtime (in seconds)
+
+output_param_X.txt:
+    Raw data file containing <time vs queue density> output for that method
+    under parameter value X.
+
+plot_maker.py:
+    Script that reads all metadata.txt files, extracts utility and runtime,
+    and generates a combined comparison plot.
+
+utility_vs_runtime_4plots.pdf / utility_vs_runtime_4plots.png:
+    Generated plots showing utility vs runtime for all four methods.
+
+report.pdf:
+    Final report containing metrics, methods, plots, and trade-off analysis.
+
+---------------------------------------------------------------------------
+How to Reproduce Plots
+---------------------------------------------------------------------------
+
+1. Ensure all metadata.txt files are present for baseline and all methods.
+2. Run:
+       python3 plot_maker.py
+3. The script will generate:
+       utility_vs_runtime_4plots.pdf
+       utility_vs_runtime_4plots.png
+4. Include these plots inside the LaTeX report.
+
+---------------------------------------------------------------------------
+Notes
+---------------------------------------------------------------------------
+
+- Utility metric used:
+        utility = 1 / (1 + rmsError)
+- Runtime excludes video loading time.
+- All methods use the same pre-loaded frame list.
+- Perspective correction and cropping are applied:
+      - Before resizing for Method 2
+      - Before thread splitting for Method 3
+      - Independently inside each thread for Method 4
+
+

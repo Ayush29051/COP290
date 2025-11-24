@@ -1,0 +1,49 @@
+Code README
+Compilation
+To compile the program:
+
+make
+
+This will generate an executable named combined_methods.
+
+Running the Program
+To run the traffic density estimation with trade-off analysis:
+./combined_methods
+
+What Happens When You Run
+When you execute the program, it will:
+
+Background Setup:
+
+Load the background image (empty.jpg)
+Display a window asking you to select 4 corner points of the road region
+Click in order: top-left, top-right, bottom-right, bottom-left
+Press any key after selecting all 4 points
+
+
+Automatic Processing:
+
+Run baseline method (single-threaded, all frames)
+Run Method 1: Frame subsampling with parameters [5, 10, 15, 20, 25, 30, 35, 40]
+Run Method 2: Resolution reduction with parameters [2, 3, 4, 5, 6, 7, 8, 9, 10]
+Run Method 3: Spatial threading with parameters [2, 4, 6, 8] threads
+Run Method 4: Temporal threading with parameters [2, 4, 6, 8] threads
+
+
+Output Generation:
+
+Creates ../analysis/ directory structure
+Saves queue density output files for each method and parameter
+Generates metadata.txt files containing runtime and utility metrics
+Displays progress and results in the terminal
+
+
+
+Expected Input Files
+
+traffic_video.mp4 - Input video file (must be in same directory)
+empty.jpg - Background/empty road image (must be in same directory)
+
+Clean
+To remove generated executables and temporary files:
+make clean

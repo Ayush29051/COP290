@@ -1,0 +1,195 @@
+# 2-Player Networked Pacman Game - README
+
+## System Information
+**Operating System:** macOS (Apple Silicon - M1/M2)  
+**Compiler:** g++ with C++17 standard
+
+## Required Libraries and Installation
+
+### SDL2 Core Library
+```bash
+brew install sdl2
+```
+- **Purpose:** Graphics rendering, window management, and input handling
+- **Version used:** 2.28.0+
+- **Documentation:** https://wiki.libsdl.org/SDL2/
+
+### SDL2_ttf (TrueType Font Library)
+```bash
+brew install sdl2_ttf
+```
+- **Purpose:** Rendering text (scores, level info, game messages)
+- **Version used:** 2.20.0+
+- **Documentation:** https://www.libsdl.org/projects/SDL_ttf/
+
+### SDL2_mixer (Audio Library)
+```bash
+brew install sdl2_mixer
+```
+- **Purpose:** Playing background music and sound effects
+- **Version used:** 2.6.0+
+- **Documentation:** https://www.libsdl.org/projects/SDL_mixer/
+
+### SDL2_net (Networking Library)
+```bash
+brew install sdl2_net
+```
+- **Purpose:** TCP socket communication between server and client
+- **Version used:** 2.2.0+
+- **Documentation:** https://www.libsdl.org/projects/SDL_net/
+
+## Installation Steps on macOS
+
+1. **Install Homebrew** (if not already installed):
+   ```bash
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+   ```
+
+2. **Install all SDL2 libraries**:
+   ```bash
+   brew install sdl2 sdl2_ttf sdl2_mixer sdl2_net
+   ```
+
+3. **Verify installation**:
+   ```bash
+   brew list | grep sdl2
+   ```
+
+## Building the Game
+
+### Using Makefile
+```bash
+make all          # Build both server and client
+make clean        # Remove compiled executables
+```
+
+### Manual Compilation
+**Server:**
+```bash
+g++ -std=c++17 pacman_server.cpp -o pacman_server -I/opt/homebrew/include -L/opt/homebrew/lib -lSDL2 -lSDL2_ttf -lSDL2_mixer -lSDL2_net
+```
+
+**Client:**
+```bash
+g++ -std=c++17 pacman_client.cpp -o pacman_client -I/opt/homebrew/include -L/opt/homebrew/lib -lSDL2 -lSDL2_ttf -lSDL2_mixer -lSDL2_net
+```
+
+## Running the Game
+
+### Step 1: Start Server (Player 1)
+```bash
+./pacman_server
+```
+Server will display: `Server listening on port 7890...`
+
+### Step 2: Start Client (Player 2)
+**For same machine:**
+```bash
+./pacman_client localhost
+```
+
+**For network play:**
+```bash
+./pacman_client <server_ip_address>
+```
+Example: `./pacman_client 192.168.1.100`
+
+### Finding Server IP Address
+```bash
+ifconfig | grep "inet " | grep -v 127.0.0.1
+```
+
+## Project Structure
+```
+SUBTASK 1/
+├── network_protocol.h      # Shared network protocol definitions
+├── pacman_server.cpp       # Server (Player 1) implementation
+├── pacman_client.cpp       # Client (Player 2) implementation
+├── Makefile               # Build configuration
+├── images/                # Game sprites (BMP format)
+│   ├── player.bmp
+│   ├── villain0.bmp
+│   ├── villain1.bmp
+│   ├── villain2.bmp
+│   └── apple.bmp
+└── sounds/                # Audio files (WAV format)
+    ├── bgmusic.wav
+    ├── vuln.wav
+    ├── intermission.wav
+    ├── intro.wav
+    ├── apple.wav
+    ├── teleport.wav
+    ├── gameover.wav
+    └── munch_a.wav
+```
+
+## Online Resources Used
+
+### SDL2 Learning
+- **Lazy Foo' SDL Tutorials:** https://lazyfoo.net/tutorials/SDL/
+  - Used for: Basic SDL2 setup, texture loading, rendering, input handling
+- **SDL2 Official Documentation:** https://wiki.libsdl.org/SDL2/
+  - Used for: API reference, function signatures
+- **SDL_net Guide:** https://www.libsdl.org/projects/SDL_net/docs/
+  - Used for: TCP socket programming, client-server communication
+
+### Maze Generation Algorithm
+- **Algorithm:** Randomized Kruskal's Algorithm (custom implementation)
+- **Concept:** Minimum Spanning Tree (MST) approach
+- **Implementation Details:**
+  - Used Disjoint Set Union (DSU) data structure
+  - Random edge selection for maze variety
+  - Ensures perfect maze (one path between any two points)
+  - Custom implementation - not copied from external source
+
+### Drawing the Maze
+- **Method:** Direct line rendering using SDL_RenderDrawLine
+- **Wall Representation:** Each cell stores 4 boolean flags (top, right, bottom, left walls)
+- **Rendering:** Iterate through grid, draw walls that are marked as present
+- **Coordinate calculation:** baseX/baseY based on cell position and CELL_SIZE
+
+## Technical Notes
+
+### Maze Generation Details
+The maze is generated using a **custom implementation of Randomized Kruskal's Algorithm**:
+1. All cells start with walls on all 4 sides
+2. Create list of all possible edges between adjacent cells
+3. Randomly assign weights to edges
+4. Sort edges by weight
+5. Use DSU (Disjoint Set Union) to track connected components
+6. For each edge, if it connects two unconnected components:
+   - Remove the wall between those cells
+   - Union the components
+7. Result: A perfect maze with guaranteed path between any two cells
+
+**Key Data Structures:**
+- `vector<vector<Cell>> grid` - 2D grid of cells
+- `DSU` class - Union-find for connected components tracking
+- `struct Cell` - Contains position and wall flags `bool walls[4]`
+
+### Network Protocol
+- **Custom binary protocol** defined in `network_protocol.h`
+- **TCP connection** on port 7890
+- **Message types:** HELLO, WELCOME, START_GAME, CLIENT_INPUT, GAME_STATE, DISCONNECT
+- **State synchronization:** Server sends full game state every frame
+- **Input flow:** Client sends input → Server processes → Server broadcasts state
+
+### Font Paths
+The game attempts to load fonts from:
+1. macOS: `/System/Library/Fonts/Supplemental/Arial.ttf`
+2. Linux: `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf`
+
+If fonts don't load, update paths in both `.cpp` files for your system.
+
+## Controls
+- **Arrow Keys:** Move player (Up/Down/Left/Right)
+- **Mouse Click:** Teleport to clicked position (if teleports available)
+
+## Game Constants
+- **Screen:** 800x600 pixels
+- **Cell Size:** 40 pixels
+- **Maze Grid:** 20 columns × 13 rows
+- **HUD Height:** 60 pixels
+- **Network Port:** 7890
+- **Max Teleports:** 7 (shared between players)
+- **Teleport Recharge:** 15 seconds per charge
